@@ -43,6 +43,41 @@ flowchart LR
 - **`./workspace`** — bind-mounted at `/workspace` in **both** containers, so paths
   are identical on either side.
 
+## Editing from the host
+
+Because `~/AI/workspace` is bind-mounted at `/workspace`, you keep working exactly
+the way you always do — the container is not a wall between you and your code:
+
+- Open the project in your own editor/IDE on the host (VS Code, Neovim, …).
+- The agent edits the **same files**; changes appear instantly on both sides.
+- Build artifacts the toolchain writes (`.esphome/`) show up on the host too.
+- `git` works normally on the host as well — it is just a directory.
+
+Nothing is copied in or out; the mount **is** the project.
+
+## Why run opencode in a container?
+
+An AI agent executes arbitrary shell commands. Run it directly on your host and a
+bad command — a stray `rm -rf`, a script that overwrites dotfiles, a package
+install that breaks the system — can damage your real environment. The container is
+a **blast radius**:
+
+- **Host OS and home directory are protected.** The agent cannot reach anything
+  outside the mounted workspace and the two Docker volumes: no system packages, no
+  `~/.config`, no other projects.
+- **The filesystem is disposable.** It runs as an ordinary UID 1000 user; if it gets
+  wedged, `docker compose down && up` gives you a clean one.
+- **Credentials are isolated.** The GitHub token exists only in this container,
+  never in the toolchain container.
+- **Build tools stay off the host.** The heavy ESPHome/Espressif toolchain lives in
+  the second container, keeping the host clean and reproducible.
+
+> [!IMPORTANT]
+> The **workspace is deliberately shared**, so it is *not* protected — that is the
+> whole point, since the agent has to edit your code. Treat it like any working
+> tree: commit early, push often, keep it under version control. Everything
+> **outside** the mount is what the container protects.
+
 ## Quick start
 
 ```bash
@@ -83,11 +118,12 @@ commands for you.
 ├── toolchain/
 │   ├── Dockerfile              # Ubuntu + esphome venv
 │   └── entrypoint.sh           # sshd, key install, serial node watcher
-├── workspace/                  # bind-mounted into both containers
-│   ├── opencode.json           # sets shell=/usr/local/bin/toolchain
-│   └── BoilerController/       # the ESPHome project (its own git repo)
-└── wiki/                       # this documentation
+└── workspace/                  # bind-mounted into both containers
+    ├── opencode.json           # sets shell=/usr/local/bin/toolchain
+    └── BoilerController/       # the ESPHome project (its own git repo)
 ```
+
+> This documentation lives in the repository's **Wiki**, not in the `main` branch.
 
 > [!NOTE]
 > Secrets are never stored in the wiki. Values such as `GITHUB_TOKEN`,
