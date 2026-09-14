@@ -18,26 +18,38 @@ always look at exactly the same files.
 
 ```mermaid
 flowchart LR
-    User([You]) -->|attach / exec| OC
+    User([You])
 
     subgraph host["Host: ~/AI"]
+        Editor["Editor / IDE"]
+        HGit["git / gh"]
         WS[(workspace/<br/>bind mount)]
     end
 
     subgraph net["docker network: espdev"]
-        OC["opencode container<br/>(agent, git, gh)"]
+        OC["opencode container<br/>(AI agent)"]
         TC["esp-toolchain container<br/>(esphome, esptool, sshd)"]
     end
 
+    GH[GitHub]
+    ESP[ESP32-C3]
+
+    User --> Editor
+    User -->|attach / exec| OC
+    User --> HGit
+    Editor --> WS
+    HGit --> GH
+
     OC -- "ssh toolchain" --> TC
-    OC -. "git / gh (local)" .-> GH[GitHub]
-    TC -- "compile / flash" --> ESP[ESP32-C3]
+    OC -. "git / gh" .-> GH
+    TC -- "compile / flash" --> ESP
     OC --- WS
     TC --- WS
 ```
 
-- **opencode container** — the agent's brain. Edits files, runs shell commands,
-  and is the only place GitHub credentials exist.
+- **Host** — you edit `workspace/` with your own editor and run `git`/`gh` as usual.
+- **opencode container** — the agent's brain. Edits the same files and runs shell
+  commands; holds the GitHub token it uses for its own `git`/`gh`.
 - **esp-toolchain container** — the muscle. Runs `esphome` / `esptool` builds and
   uploads. Reached over SSH.
 - **`./workspace`** — bind-mounted at `/workspace` in **both** containers, so paths
